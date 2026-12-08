@@ -59,15 +59,37 @@ def get_history(code: str, period: str = "2y", interval: str = "1d") -> pd.DataF
     return df[["Open", "High", "Low", "Close", "Volume"]].dropna()
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def get_info(code: str) -> dict:
+    """公司資料:先用 Yahoo,缺的欄位再用 FinMind 公開財報補(雲端主機常被 Yahoo 擋掉 .info)。"""
+    from core.fundamentals import build_fallback
+
     sym = resolve_symbol(code)
     if not sym:
         return {}
     try:
-        return yf.Ticker(sym).info or {}
+        info = dict(yf.Ticker(sym).info or {})
     except Exception:
-        return {}
+        info = {}
+
+    start = (dt.date.today() - dt.timedelta(days=900)).isoformat()
+    try:
+        rev = get_month_revenue(code)
+        yoy = rev["年增率%"].dropna().tail(3).tolist() if not rev.empty else []
+        close = get_history(code, "1y")["Close"]
+        fb = build_fallback(
+            finmind("TaiwanStockPER", code, (dt.date.today() - dt.timedelta(days=30)).isoformat()),
+            finmind("TaiwanStockFinancialStatements", code, start),
+            finmind("TaiwanStockBalanceSheet", code, start),
+            yoy,
+            close,
+        )
+    except Exception:
+        fb = {}
+    for k, v in fb.items():
+        if info.get(k) is None:
+            info[k] = v
+    return info
 
 
 # ---------------------------------------------------------------- FinMind
