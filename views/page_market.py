@@ -213,8 +213,10 @@ with tab_basic:
             f"- 市值:{ui.big(info.get('marketCap'))}"
         )
         st.markdown("##### 估值")
-        dy = info.get("dividendYield")
-        dy = dy if dy is None or dy > 1 else dy * 100  # yfinance 版本間單位不一致
+        dy = info.get("_dividendYieldPct")  # FinMind 補的值,單位已是 %
+        if dy is None:
+            dy = info.get("dividendYield")
+            dy = dy if dy is None or dy > 1 else dy * 100  # yfinance 版本間單位不一致
         st.markdown(
             f"- 本益比:{ui.num(info.get('trailingPE'))}\n- 股價淨值比:{ui.num(info.get('priceToBook'))}\n"
             f"- EPS(近四季):{ui.num(info.get('trailingEps'))}\n- 殖利率:{ui.num(dy)}%\n"
