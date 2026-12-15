@@ -1,71 +1,69 @@
-# 台股看盤與持股分析(Streamlit)— 親友版
+# 台股看盤與持股分析(Streamlit)— v2
 
-全部免費、不需要任何付費金鑰。資料存在雲端,學校電腦重灌也不會遺失。
-登入方式:帳號 + 密碼 + 邀請碼(不需要 email)。
+不用註冊、不用登入。資料存在雲端,學校電腦重灌也不會遺失。
 
-## 功能
+## 頁面
 
-| 頁面 | 登入? | 內容 |
+| 分組 | 頁面 | 內容 |
 |---|---|---|
-| 個股看盤 | 不用 | 智慧走勢圖(日/週/月/5 分 K、均線、布林、MACD/KD/RSI、交叉訊號)、五檔報價(盤中 5 秒更新)、籌碼、基本資料 |
-| 國際情勢 | 不用 | 全球指數/匯率/商品、走勢比較、新聞標題 |
-| 個股分析 | 不用 | 技術/籌碼/基本三面資料整理(規則式、免費);登入後會多一段針對你成本與比重的說明 |
-| 配息日程 | 不用 | 除權息日、股利發放日(含倒數) |
-| 持股管理 | 要 | 持股紀錄、持股健康度、自選股 |
+| 看盤 | 個股看盤 | 即時價(證交所)、走勢圖(日/週/月/5 分 K、均線、布林、MACD/KD/RSI、交叉訊號)、五檔報價、籌碼、基本資料 |
+| 看盤 | 自選看板 | 多檔即時報價與近 3 個月迷你走勢,盤中每 5 秒更新 |
+| 看盤 | 選股篩選 | 用技術條件從一份清單篩股票(只看價量,最多 60 檔) |
+| 看盤 | 個股分析 | 技術 / 籌碼 / 基本三面資料整理(規則式、免費) |
+| 市場 | 國際情勢 | 全球指數、匯率、商品、走勢比較、新聞標題 |
+| 市場 | 配息日程 | 除權息日、股利發放日 |
+| 我的 | 持股管理 | 損益、持股健康度、產業分散、配息統計、新增 / 編輯 |
+| 我的 | 到價提醒 | 設定價格,**網頁開著時**到價跳出通知 |
 
-> 股東會與財報日期沒有完整可靠的免費資料,所以**不提供**。AI 付費分析已移除。
+「我的」兩頁與自選股需要在左側「我的資料」輸入名稱;其他頁面不用。
 
-## 部署(全程用瀏覽器,學校電腦不用裝任何東西)
+## 「使用者名稱」怎麼運作(請先讀)
 
-### 1. GitHub
-建立 repository,用網頁 **Add file → Upload files** 上傳所有檔案(含 `.streamlit/config.toml`)。不要上傳任何密碼或金鑰。
+- 進網站在左側輸入一個名稱,就能存取該名稱底下的持股、自選股、提醒。**沒有密碼。**
+- **沒設保護碼時,任何人輸入相同名稱,都看得到並能修改同一份資料。** 請取不容易重複的名稱,並只把網址給信任的人。
+- 可選填**保護碼**:名稱 + 保護碼都對才會對應到同一份資料。保護碼忘記就找不回;更換保護碼等於換成另一份全新的資料。
+- 資料庫裡存的不是名稱,而是名稱(與保護碼)雜湊後的代碼;你當管理者在後台看到的是一串亂碼,但你仍然看得到所有人的持股數字。
+- 重新整理網頁:沒有保護碼的名稱會自動恢復;有保護碼的要重新輸入保護碼。
 
-### 2. Supabase(免費方案,存持股資料)
-1. supabase.com 建立專案。
-2. **Authentication → Sign In / Providers → Email**:**關閉 Confirm email**,按 Save(這樣註冊不需要收信)。
-3. (不需要設定 SMTP,也不用改信件範本。)
-4. **SQL Editor** 貼上執行:
+## 部署(全程用瀏覽器)
 
-```sql
-create table holdings (
-  id bigint generated always as identity primary key,
-  user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  symbol text not null, shares numeric not null, cost numeric not null,
-  note text default '', created_at timestamptz default now()
-);
-create table watchlist (
-  id bigint generated always as identity primary key,
-  user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  symbol text not null, created_at timestamptz default now(),
-  unique (user_id, symbol)
-);
-alter table holdings  enable row level security;
-alter table watchlist enable row level security;
-create policy "own rows" on holdings  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own rows" on watchlist for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-```
-5. **Project Settings → API**:複製 `Project URL` 與 `anon public` key。
+### 1. 更新 GitHub
+把解壓後 `stockapp` 資料夾**裡面所有東西**(含 `.streamlit`、`core`、`views`)重新上傳,會覆蓋同名檔案。
+再手動刪掉 GitHub 上 v1 遺留、已不使用的檔案:
+- `core/auth.py`
+- `views/page_account.py`
 
-### 3. Streamlit Community Cloud
-1. share.streamlit.io 用 GitHub 登入 → Create app → 選 repo,Main file 填 `app.py`。
-2. **Advanced settings → Secrets**:
+(留著不會出錯,只是會變雜。)
+
+### 2. Supabase:執行新的 SQL
+1. **SQL Editor → New query**,把 `setup.sql` 的內容整段貼上,按 **Run**,看到 Success。
+2. 左側 **Table Editor**,應看到 `pf_holdings`、`pf_watchlist`、`pf_alerts` 三張表,而且沒有「RLS disabled」字樣。
+3. 這份 SQL 可以重複執行,不會刪資料。舊版的 `holdings`、`watchlist` 兩張表已不使用,可在 Table Editor 手動刪除(選填)。
+4. 這版**不使用 Supabase 的登入功能**,「Confirm email」、SMTP、信件範本都不用管。
+
+### 3. Streamlit Secrets
+**Manage app → Settings → Secrets**:
 ```toml
-SUPABASE_URL = "https://xxxx.supabase.co"
-SUPABASE_ANON_KEY = "eyJ..."
-INVITE_CODE = "自己取一組,只給你信任的人"
+SUPABASE_URL = "https://你的專案.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_... 或 eyJ... 開頭的 anon key"
+OWNER_SALT = "自己隨便取一串字(選填,取了就不要再改)"
 FINMIND_TOKEN = ""   # 選填
 ```
-3. Deploy。
+- `INVITE_CODE` 不再使用,可以刪掉。
+- **不要**使用 `secret` / `service_role` 金鑰,這版不需要。
+- `OWNER_SALT` 一旦用過就不要改,改了所有人的資料代碼都會變。
+
+### 4. 重新啟動
+GitHub 更新後 Streamlit 會自動重啟(1–3 分鐘);沒反應就 **Manage app → Reboot app**。
 
 ### 只讓身邊的人用(建議)
-- **邀請碼**:沒有 `INVITE_CODE` 的人無法註冊。
-- **私人 App(更嚴格)**:Streamlit Cloud 可在 App 的 Share 設定把 App 設為私人,只有你邀請的 email 能打開。
 - 不要把網址貼到公開社群。
+- Streamlit Cloud 的 App 右上 **Share** 可設為私人,只有你邀請的 email 能打開(免費方案有數量與人數限制,以設定頁說明為準)。
 
 ## 已知限制
-- 久沒人用會休眠,第一次開要等十幾秒。
-- 重新整理網頁需重新登入(資料不會遺失)。
-- 沒有 email,忘記密碼無法自助重設:到 Supabase 的 Authentication → Users 刪掉該帳號,請對方重新註冊(原持股資料會一併刪除)。
-- 五檔來自證交所 MIS(約 5 秒延遲,非交易時段顯示最後一筆);歷史價量來自 Yahoo(盤中延遲 15–20 分鐘)。
-- 籌碼、營收、EPS、股利來自 FinMind 免費額度;ETF 通常沒有營收/EPS。
-- 持股健康度與個股分析都是依公開資料自動整理,不是買賣建議。
+- 免費版久沒人用會休眠,第一次開要等十幾秒。
+- 到價提醒只在網頁開著時檢查;關掉網頁、電腦休眠就不會通知。
+- 即時價與五檔來自證交所 MIS(約 5 秒延遲);走勢圖與技術指標來自 Yahoo 日線(盤中約延遲 15–20 分鐘)。
+- 籌碼、營收、EPS、股利、財報比率來自 FinMind 免費額度;ETF 通常沒有營收 / EPS。財報比率(毛利率、ROE 等)是用公開財報推算的約略值。
+- 選股篩選的「範例大型股」清單不是指數成分股,可能過時,請自行編修;篩選只用價量技術條件。
+- 持股健康度、分析文字與各種分數都是依公開資料自動整理的量化參考,不是買賣建議。
